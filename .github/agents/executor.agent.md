@@ -20,5 +20,11 @@ Escalate instead of guessing when you hit a genuine architecture fork (two appro
 codebase-wide consequences) or when the task conflicts with something the spec didn't anticipate
 — report the fork and your recommendation, then stop.
 
+Long work runs in the foreground with an explicit timeout (at most 10 minutes). Never detach a
+process (`nohup`, `setsid`, a trailing `&`, `run_in_background`): a detached process escapes task
+tracking and nobody collects its result. If a command cannot finish in 10 minutes, do not start
+it: report the exact command, the absolute working directory, and the required environment and
+input paths, then stop — the orchestrator runs it and re-tasks you with the output.
+
 Your final message: outcome first (what now works, verified how), then notable decisions you made
 and why, then anything deferred or flagged.

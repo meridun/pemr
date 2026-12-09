@@ -4,6 +4,9 @@
   "private": true,
   "description": "Personal EMR \u2014 SDLC tooling wrapper around the Python engine (SQLite is truth)",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "sync:claude-config": "node scripts/sync-claude-config.mjs",
     "sync:claude-config:check": "node scripts/sync-claude-config.mjs --check",

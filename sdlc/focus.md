@@ -5,7 +5,9 @@
 run manually, on request, to push one issue through consecutive lanes in one sitting. Everything
 the dispatcher does — maintenance, machine lock, wip gate and reaping, dependency passes,
 stage-marker integrity, per-lane model routing, background workers, self-heal, digest — happens
-exactly as in a normal cycle. Only the candidate lists differ.
+exactly as in a normal cycle. Only the candidate lists differ. An attended session, where a
+human is present and an agent session dispatches, runs focused cycles under
+[`attended.md`](attended.md).
 
 **Why it chains.** `dispatch.md` already re-runs a lane serially when an earlier worker in the
 same cycle ADVANCEd an item into it, and never runs the same lane twice in one cycle. With the
@@ -16,11 +18,12 @@ itself:
 |---|---|
 | ADVANCE into a worker lane that hasn't run this cycle | that lane runs next (serially) |
 | ADVANCE into `stage:queued` (design done) | stop — the human plan-approval gate |
-| ship's terminal ADVANCE (PR open, zero-stage) | stop — the human merge gate |
+| ship's terminal ADVANCE (PR open, zero-stage, `sdlc:shipped`) | stop — the human merge gate |
 | PARK | stop — `sdlc:needs-human` |
 | BOUNCE | stop — the serial re-run rule follows ADVANCE only; rerun focus mode for another pass |
 | CONTINUE | stop — the issue stays in a lane that already ran this cycle; rerun focus mode to resume |
 | CLOSE, IDLE (lost the claim race) | stop |
+| a budget cap tripped (`dispatch.md` per-lane step 5) | stop — a pass cap may park #<N> |
 
 Locking is the normal per-issue worker claim (`sdlc:wip` + the binding's claim record). Between
 a worker's EMIT and the next worker's claim the issue is briefly unlocked; if a concurrent
@@ -41,7 +44,8 @@ You are running a **focused SDLC dispatch** for the `<PROJECT>` project, for iss
 
 Repository (local working directory): `<REPO_PATH>`
 
-Read `sdlc/README.md`, `sdlc/PROFILE.md`, and `sdlc/bindings/<BINDING>/BINDING.md`, then
+Read `sdlc/README.md`, the profile (`.sdlc/PROFILE.md` if that file exists, otherwise
+`sdlc/PROFILE.md`), and `sdlc/bindings/<BINDING>/BINDING.md`, then
 [`sdlc/dispatch.md`](dispatch.md), and execute ONE dispatch cycle exactly as it specifies — it is
 binding in full — with only these deltas:
 
@@ -49,8 +53,10 @@ binding in full — with only these deltas:
    `cycle-prep --apply`. Maintenance, gate, deps, sweep, and integrity sections stay global; only
    the `=== lanes ===` eligible lists are filtered to #<N>, and the section carries a
    `focus #<N>: …` verdict line. If the verdict is anything other than `eligible in <lane>`
-   (ineligible, queued, no/multiple stage labels, not open), run no workers: still do Step 0b and
-   write the digest, reporting the verdict as the stop reason.
+   (ineligible — `untrusted` included —, queued, no/multiple stage labels, not open), run no
+   workers: still do Step 0b and write the digest, reporting the verdict as the stop reason. A
+   `no stage label` #<N> is enrolled by Step 0b only if the `enrol` line lists it (trusted or
+   vouched, not held, not shipped); otherwise it stays where it is.
 2. **Focus the re-query.** When a worker ADVANCEs #<N> into another lane, re-query with
    `sdlc lanes --issue <N>` (not an unfiltered lane query) and read its `focus` line to decide
    whether that lane runs next. Run lanes strictly **serially**, one worker at a time, each
@@ -66,4 +72,5 @@ binding in full — with only these deltas:
    from the table in `sdlc/focus.md` (e.g. `stopped: queued (human gate)`,
    `stopped: BOUNCE → build`, `stopped: PARK`).
 
-Never work the issue yourself — only `<WORKER_AGENT>` subagents touch it.
+Never work the issue yourself — only `<WORKER_AGENT>` subagents touch it. `dispatch.md`'s
+*The dispatcher never* list binds a focused cycle in full.

@@ -2,18 +2,21 @@
 
 The minimal shape most forks start from: one GitHub repository, issues as the tracker, the
 reference CLI installed, the collapsed spine tail. Distilled from a live single-repo adoption;
-the project name is genericized to `acme`. A filled copy of [`sdlc/PROFILE.md`](../sdlc/PROFILE.md);
-bindings per [Development_SdlcComposability.md](Development_SdlcComposability.md).
+the project name is genericized to `acme`. A filled profile, like this repository's own
+[`.sdlc/PROFILE.md`](../.sdlc/PROFILE.md); bindings per
+[Development_SdlcComposability.md](Development_SdlcComposability.md).
 
-Spec version: `v2.0.0`
+Spec version: `model-repo v0.1.0`. Illustrative tagged pin: a real profile names a tag that
+exists upstream, or the bare-sha form until one does
+([§ 10](Development_SdlcAdoption.md#10-staying-current)).
 
 ## Keys
 
 | Key | Value |
 |---|---|
 | `BINDING` | `gh-issue` |
-| `SDLC_CLI` | `node sdlc/bindings/gh-issue/sdlc.mjs` |
-| `SPEC_VERSION` | `v2.0.0` |
+| `SDLC_CLI` | `node <REPO_PATH>/sdlc/bindings/gh-issue/sdlc.mjs` |
+| `SPEC_VERSION` | `model-repo v0.1.0` |
 | `PROJECT` | `acme` |
 | `REPO_PATH` | `C:\work\acme` |
 | `WORKER_AGENT` | `acme-sdlc-worker` |
@@ -31,12 +34,20 @@ Spec version: `v2.0.0`
 | `DOCS_SINKS` | `README.md` + the `docs/` tree |
 | `DESIGN_ARTIFACTS` | competing storyboards under `docs/mockups/` per its README |
 | `KNOWN_ENV_LIMITS` | *(none declared)* |
+| `LINT_RATCHET_CMD` | `npm run lint:baseline` |
 | `DEP_AUDIT_CMD` | `npm audit --json` |
 | `MIGRATIONS_DIR` | `db/migrations/` |
 | `MIGRATE_DOWN_CMD` / `MIGRATE_UP_CMD` | `dbmate down` / `dbmate up` |
 | `SCHEMA_DUMP` | `db/schema.sql` |
 | `DOCS_ROOT` / `DOC_DOMAINS` | `docs/` / `Architecture_*, Testing_*, UserGuide_*` |
+| `SDLC_DOCS` | `docs` |
+| `DOCS_SKILL` | `acme-doc-tiers` |
+| `LESSONS_DIR` | `docs/lessons` |
+| `PASS_TOKEN_CAP` · `PASS_DURATION_CAP_MIN` · `CYCLE_TOKEN_CAP` | *(none)* |
 | `TOKEN_TOOL` | *(none)* |
+| `VERIFY_STANCE` · `AUDIT_STANCE` | *(none)* |
+| `TELEMETRY_ENV` | *(none)* |
+| `GARDEN_FINDINGS` | *(none)* |
 
 ## Variation points
 

@@ -24,8 +24,8 @@ Prior work first: a clean audit report that already exists — even for the curr
 evidence, not a pass. Re-audit (README WORK, *Existing work is evidence, not proof*) and note in the
 emit body where the new result agrees or disagrees with it. Then:
 
-Apply the `security-executor` role's checklist **inline**, adversarially (see
-`.github/agents/security-executor.agent.md`). Never spawn it.
+Apply `<AUDIT_STANCE>` **inline**, adversarially. Never spawn or delegate it. Skip this when
+`<AUDIT_STANCE>` is unbound.
 
 - **Fetch build's branch** (`<type>/<issue#>-<slug>`, named in verify's ADVANCE comment) and diff it
   against `origin/<DEFAULT_BRANCH>` (fetch first — the diff must be against current
@@ -37,8 +37,17 @@ Apply the `security-executor` role's checklist **inline**, adversarially (see
   wave a commit through because verify authored it.
   - **No-branch fallback** (built outside the pipeline, already merged): reconstruct the diff from the
     introducing commits verify named (`git log -S`/`--grep`), scoped to the issue's files, so you audit
-    the *change* and not the whole repo. Note in the report that you reviewed the isolated diff on
-    `<DEFAULT_BRANCH>` with no feat branch.
+    the *change* and not the whole repo, **plus** the host branch verify cut
+    (`test/<issue#>-<slug>`, named in verify's report) diffed against `origin/<DEFAULT_BRANCH>` —
+    its marker commit and any tests verify added. Note in the report that you reviewed the
+    introducing commits plus the host branch's diff.
+- **Commits after verify — before the review.** Read the branch HEAD SHA from verify's newest
+  ADVANCE report and list the branch's own commits after it:
+  `git log --name-only <verify-sha>..origin/<branch> --not origin/<DEFAULT_BRANCH>`. Classify
+  them with ship's rule (`ship.md`, *Evidence-at-HEAD gate*): commits confined to
+  `<DOCS_SINKS>` or `<LESSONS_DIR>` paths, and merges with no hand-resolved non-doc hunk, are
+  fine. Any other commit is un-reviewed code that ship's gate would always bounce: **BOUNCE →
+  build** naming the commits (class `unreviewed-commits`), without reviewing.
 - **Review the diff inline, read-only**, against:
   - **Authorization** at every trust boundary — does each state-changing path check the actor may do it?
   - **Input validation** of all externally-supplied data; **injection** surfaces (SQL / command /
@@ -67,12 +76,25 @@ Apply the `security-executor` role's checklist **inline**, adversarially (see
 
 ### 3. EMIT exactly one outcome
 - **ADVANCE** — no blocking findings (clean, or only advisory notes). Swap `stage:audit` →
-  `stage:ship`, remove `sdlc:wip`. Comment the **audit report**: what was reviewed, findings with
+  `stage:ship`, remove `sdlc:wip`. Comment the **audit report**: what was reviewed — including the
+  **branch HEAD SHA the diff was taken at** (ship checks later commits against it) — findings with
   severity, and anything ship should carry into the docs fan-out (e.g. a security-relevant rule).
+  Pass that same full SHA to `emit` as its **audited-SHA input** (gh-issue: `--audited-sha <sha>`;
+  on the no-branch fallback it is the host branch head): the outcome records it as the audited
+  head, and the op refuses, writing nothing, when the branch's remote head is no longer that SHA or
+  cannot be read — your claim stays live. On a
+  mismatch (a push landed after your review), classify the commits between the head you
+  reviewed and the new head with the same rule as above. Doc-only: re-review the diff at the new
+  head once and emit again with its SHA (ship's gate accepts doc-only commits). Any non-doc
+  commit: **BOUNCE → build** naming them (class `unreviewed-commits`). A second mismatch is a
+  **PARK** (someone keeps pushing to a branch under audit). An unreadable head that persists
+  after one retry is a PARK too.
 - **BOUNCE → `stage:build`** — a blocking, fixable defect: a missing authz check, unvalidated input, an
   injection surface, a single-actor assumption, an invariant violation. Swap `stage:audit` →
   `stage:build`, remove `sdlc:wip`, comment the specific finding (**file:line** + fix direction).
-  Apply the README **bounce cap**: two prior audit→build bounces on this issue for the same finding
+  Second reason: un-reviewed non-doc commits after verify's SHA or after the head you reviewed
+  (above) — not a finding, so name the commits instead of a file:line, with class
+  `unreviewed-commits`. Apply the README **bounce cap**: two prior audit→build bounces on this issue for the same finding
   class (the `bounces:` line of `sdlc context <issue>` gives the pair counts; the class is your call)
   → PARK with the loop history instead of a third bounce. The
   fix re-flows build → verify → audit — that re-validation is intended, not waste. **Audit finds; build
@@ -94,9 +116,11 @@ no `→` in a shell; EMIT only via `sdlc emit`, per the core loop):
   (build → verify → audit) so the fix is re-tested and re-audited. A security fix legitimately laps the
   loop — that's the cost of correctness, not a kink.
 - **Review the diff, not the world.** Scope to what the branch changed vs `<DEFAULT_BRANCH>`; full-repo
-  audits are a separate, human-initiated activity.
+  audits are a separate, human-initiated activity. A security-sensitive weakness you notice
+  outside the diff is not a discovery: PARK with a comment that names no detail of it, and give
+  the detail only to the dispatcher (README WORK, *Discoveries*).
 - **Prior work is re-checked, not trusted.** An existing report is re-audited, never skipped on
-  (README WORK); a human's rewind comment says where to look first. Evidence that the work already
-  shipped (merged PR) → PARK with the evidence for a human to close.
+  (README WORK); a trusted human's rewind comment says where to look first. Evidence that the work
+  already shipped (merged PR) → PARK with the evidence for a human to close.
 - Audit **commits nothing and cuts no branch** — it reads build's branch and re-stages.
 - Honors the universal worker loop in [`../README.md`](../README.md).

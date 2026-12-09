@@ -14,6 +14,7 @@ import {
   findViolations,
   parseDocsDir,
   SUPERSEDED_LABEL,
+  supersessionCycles,
 } from '../scripts/check-doc-issue-refs.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -82,8 +83,55 @@ test('extractIssueRefs finds bare, parenthesised, and heading-embedded refs', ()
 });
 
 test('extractIssueRefs ignores HTML entities, URL fragments, and markdown headings', () => {
-  const refs = extractIssueRefs('&#123; Glossary.md#1234 ## Heading #1\nfoo#55');
+  const refs = extractIssueRefs('&#123; Glossary.md#1234 ## Heading\nfoo#55');
   assert.equal(refs.size, 0);
+});
+
+test('extractIssueRefs matches a single-digit issue (#108)', () => {
+  assert.deepEqual([...extractIssueRefs('see #7')], [7]);
+  assert.deepEqual([...extractIssueRefs('## Heading #1')], [1]);
+});
+
+test('supersessionCycles reports a cycle, not a chain ending in a dangling issue (#108)', () => {
+  const cyc = new Map([
+    [10, { superseders: [11] }],
+    [11, { superseders: [10] }],
+  ]);
+  assert.deepEqual(supersessionCycles(cyc), [10, 11]);
+  const toDangling = new Map([
+    [20, { superseders: [21] }],
+    [21, { superseders: [] }],
+  ]);
+  assert.deepEqual(supersessionCycles(toDangling), []);
+  assert.deepEqual(supersessionCycles(new Map([[30, { superseders: [31] }]])), []);
+  assert.deepEqual(findViolations([], cyc).supersessionCycles, [10, 11]);
+});
+
+test('CLI fails on a supersession cycle (#108)', async () => {
+  const r = await runWithFixture({ 10: [11], 11: [10] }, { 'A.md': 'nothing cited\n' });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /issue #10 .*cycle/);
+  assert.match(r.stderr, /issue #11 .*cycle/);
+});
+
+test('CLI exits 2 with one line on a missing docs directory (#108)', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'doc-issue-refs-'));
+  const file = path.join(tmp, 'fixture.json');
+  await fs.writeFile(file, '{}');
+  try {
+    await execFileAsync(process.execPath, [SCRIPT, '--docs-dir', path.join(tmp, 'nope')], {
+      cwd: ROOT,
+      env: { ...process.env, DOC_ISSUE_REFS_FIXTURE: file },
+    });
+    assert.fail('expected a non-zero exit');
+  } catch (err) {
+    assert.equal(err.code, 2, err.stderr);
+    assert.equal(err.stderr.trim().split(/\r?\n/).length, 1, err.stderr);
+    assert.match(err.stderr, /cannot read docs directory/);
+    assert.doesNotMatch(err.stderr, /^\s+at /m);
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
 });
 
 test('extractSupersederPointers parses case-insensitive pointers and dedupes', () => {

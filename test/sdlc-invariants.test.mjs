@@ -41,17 +41,20 @@ test('STAGE_GRAPH: ship has no forward edge — only the conflict bounce to buil
 // anything that supersedes or blocks a later claim. Supersession is driven
 // solely by the `sdlc:wip` unlabeled timeline boundary, never by parsing
 // outcome keywords out of comment text — so no "ghost lost race".
+// Comments carry `authorAssociation: 'OWNER'`: the CLI reads only trusted authors'
+// comments (author-trust gate, model-repo #17).
 test('planClaimVerify: formatted EMIT comment does not cause a ghost lost race', () => {
   const boundary = '2026-07-12T22:28:22Z'; // wip removed at intake's ADVANCE
   const comments = [
-    { body: 'sdlc:claim dispatch-intake intake', createdAt: '2026-07-12T22:26:46Z' },
+    { body: 'sdlc:claim dispatch-intake intake', authorAssociation: 'OWNER', createdAt: '2026-07-12T22:26:46Z' },
     {
       // The exact shape that broke the old `^(ADVANCE|BOUNCE|PARK|CONTINUE)`
       // regex: outcome keyword buried behind Markdown emphasis and a label.
       body: '**Intake triage: ADVANCE -> stage:queued**\n\nConfirmed at sdlc/bindings/gh-issue/sdlc.mjs...',
+      authorAssociation: 'OWNER',
       createdAt: '2026-07-12T22:28:22Z',
     },
-    { body: 'sdlc:claim dispatch-build build', createdAt: '2026-07-17T01:19:04Z' },
+    { body: 'sdlc:claim dispatch-build build', authorAssociation: 'OWNER', createdAt: '2026-07-17T01:19:04Z' },
   ];
 
   const result = planClaimVerify(comments, 'dispatch-build', boundary);
@@ -63,7 +66,7 @@ test('planClaimVerify: claims at/before the boundary are settled history', () =>
   const boundary = '2026-07-12T22:28:22Z';
   // Only the pre-boundary intake claim exists; my own (build) claim is absent.
   const comments = [
-    { body: 'sdlc:claim dispatch-intake intake', createdAt: '2026-07-12T22:26:46Z' },
+    { body: 'sdlc:claim dispatch-intake intake', authorAssociation: 'OWNER', createdAt: '2026-07-12T22:26:46Z' },
   ];
   const result = planClaimVerify(comments, 'dispatch-build', boundary);
   assert.equal(result.won, false);
@@ -74,16 +77,16 @@ test('planClaimVerify: earliest live claim wins; ties break to lower run-id', ()
   // No boundary → all claims live. Two claims at the same instant: the
   // lexicographically lower run-id wins.
   const comments = [
-    { body: 'sdlc:claim run-b build', createdAt: '2026-07-17T01:00:00Z' },
-    { body: 'sdlc:claim run-a build', createdAt: '2026-07-17T01:00:00Z' },
+    { body: 'sdlc:claim run-b build', authorAssociation: 'OWNER', createdAt: '2026-07-17T01:00:00Z' },
+    { body: 'sdlc:claim run-a build', authorAssociation: 'OWNER', createdAt: '2026-07-17T01:00:00Z' },
   ];
   assert.equal(planClaimVerify(comments, 'run-a').won, true);
   assert.equal(planClaimVerify(comments, 'run-b').won, false);
 
   // Earlier claim beats a later one regardless of run-id ordering.
   const staggered = [
-    { body: 'sdlc:claim zzz build', createdAt: '2026-07-17T01:00:00Z' },
-    { body: 'sdlc:claim aaa build', createdAt: '2026-07-17T01:05:00Z' },
+    { body: 'sdlc:claim zzz build', authorAssociation: 'OWNER', createdAt: '2026-07-17T01:00:00Z' },
+    { body: 'sdlc:claim aaa build', authorAssociation: 'OWNER', createdAt: '2026-07-17T01:05:00Z' },
   ];
   assert.equal(planClaimVerify(staggered, 'zzz').won, true);
   assert.equal(planClaimVerify(staggered, 'aaa').won, false);

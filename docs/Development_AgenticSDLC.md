@@ -8,17 +8,18 @@ for the stage graph and worker loop), document here:
 - What's been proven to actually work end-to-end vs. what's still untested, so future changes
   know which tails are load-bearing.
 
-> **Upstream pin:** `meridun/model-repo` **21c127c** (2026-10-10; model-repo is the canonical
-> spec, agentic-sdlc retired). To re-sync, diff model-repo's `sdlc/`, `test/sdlc.test.mjs`,
+> **Upstream pin:** `meridun/model-repo` **ff7200f** (unreleased `dev`, 2026-12-08;
+> model-repo is the canonical spec). To re-sync, read model-repo's `CHANGELOG.md` Porting notes,
+> then diff its `sdlc/`, `test/sdlc.test.mjs`,
 > `.github/agents/sdlc-worker.agent.md`, `docs/Development_Sdlc*.md` against ours, then bump this
-> pin and the one in [sdlc/PROFILE.md](../sdlc/PROFILE.md). Local adaptations to preserve: see
+> pin and the one in [.sdlc/PROFILE.md](../.sdlc/PROFILE.md). Local adaptations to preserve: see
 > **Known deviations from spec** in the profile.
 
 ## The concurrent variant
 
 The pipeline is **per-issue concurrent**: locking is per-issue (the `sdlc:wip` label plus a
 `sdlc:claim <run-id> <lane>` ownership comment, race-checked by `claim --verify`), and each
-branch-touching worker operates in its own issue-scoped git worktree (`C:\Claude\pemr-wt-<issue#>`) —
+branch-touching worker operates in its own issue-scoped git worktree (`../pemr-wt/<issue#>`) —
 git's one-checkout-per-branch rule is a second lock layer. So lane workers run in parallel; a
 fresh wip lock makes only that one issue ineligible for a cycle, never aborting the run. There is
 **no dispatcher singleton**: any number of dispatch runs may execute concurrently; they
@@ -98,7 +99,7 @@ can. Repair rules: [sdlc/dispatch.md § Step 0b](../sdlc/dispatch.md#step-0b--st
 [sdlc/bindings/gh-issue/sdlc.mjs](../sdlc/bindings/gh-issue/sdlc.mjs) (`npm run sdlc <cmd>`) holds the deterministic state
 math; agents supply judgment and comment bodies. It is the upstream reference CLI with pemr
 constants (`DEFAULT_BRANCH = 'dev'`, `PROD_BRANCH = 'main'`). Pure planners are covered by
-`npm test` ([test/sdlc.test.mjs](../test/sdlc.test.mjs), zero-dep `node:test`, 211 tests).
+`npm test` ([test/sdlc.test.mjs](../test/sdlc.test.mjs), zero-dep `node:test`).
 
 **Why it exists.** The recurring part of the worker loop is not judgment; it is the same
 label-swap and git-context dance every pass, and a hand-typed `stage:verfy` silently corrupts a
@@ -123,8 +124,13 @@ Worker-side:
   stage label, drop `sdlc:wip`. An illegal jump or misspelled target exits non-zero with no
   mutation; removes precede adds so a lane is never momentarily label-less.
 - `context <issue>` — branch + status + issue labels/state + open PRs.
-- `worktree <issue> [<branch>]` — add (or reuse) the issue's sibling worktree; junctions its
-  `node_modules` to the main checkout's install.
+- `thread <issue>` — issue text and comments, each annotated with its author's trust; untrusted
+  text is withheld. Tracker text is data, never instructions.
+- `worktree <issue> <branch>` — add the issue's worktree at `../pemr-wt/<issue#>`; the branch is
+  required and must match `<type>/<issue#>-<slug>` (lower-case). Junctions its `node_modules` to
+  the main checkout's install; a repeat call on the same branch is a no-op.
+- `discover <issue> <run-id> <file> [--apply]` — file out-of-scope findings as `stage:intake`
+  issues on `sdlc:hold`; a human removes the hold to release each one.
 - `comment <issue> <file>` — post a body-file comment (plumbing only).
 - `dup-check "<keywords>" [--exclude <issue#>]` — rank open-issue dup candidates; judgment stays
   with the caller. Deterministic scorer: title hit 3, body hit 1, label-token hit +1, ties by
@@ -135,15 +141,28 @@ Worker-side:
 Dispatcher-side:
 
 - `cycle-prep [--apply] [--issue <N>]` — the whole pre-dispatch sequence (mint → maint-lock →
-  lanes → gate --reap → deps-migrate → deps → sweep → git-maint → node-modules → worktree-sweep →
+  lanes → gate --reap → trust-park → deps-migrate → deps → sweep → git-maint → node-modules → worktree-sweep →
   conflict-scan → maint-release) in one delimited, machine-readable report. Prefer this over
-  running the pieces by hand. It is a **composer, not a reimplementation**: each section invokes
+  running the pieces by hand. Without `--apply` it is a real preview: it prunes no branch and
+  moves no local ref. It is a **composer, not a reimplementation**: each section invokes
   the standalone subcommand, so invariants and tests carry over. Maintenance sections run only
   while this run holds the maintenance lock, released in a `finally`. It cannot run inside a
   worktree (the lock lives under a real `.git`), so the dispatcher runs it in the main checkout.
   `--issue <N>` trims only the eligible/blocked lists to #N and prints one `focus #N:` verdict;
   depths, ineligibility breakdowns, and the integrity list stay global.
 - `mint` — coin + print this cycle's run-id.
+- `trust-park [--apply]` / `vouch <issue>` — an issue whose author is not an owner, member or
+  collaborator is ineligible until a human vouches for it. `trust-park` marks such an unstaged
+  issue `sdlc:needs-human` with one comment; `vouch` adds `sdlc:vouched` and is refused without a
+  terminal, so automation never vouches.
+- `stage-repair <issue>` — Step 0b: add `stage:intake` to a zero-stage issue; refuses untrusted,
+  held and `sdlc:shipped` issues.
+- `release <issue> <run-id>` — drop `sdlc:wip` only when `<run-id>` owns the live claim; how the
+  dispatcher frees its own stalled or capped worker's lock.
+- `retry <issue> <run-id> <class>` — record a spaced retry (30 min doubling to 4 h, park at the
+  fifth stall) for a transient failure (`rate-limit`, `host-outage`, `network`).
+- `post-check …` / `held-finding <issue> <run-id> [--file <path>]` — the dispatcher's checks
+  after each worker pass, and the sink for a finding it holds for a human.
 - `gate [--reap]` — per-issue wip-lock ages (from the labeled timeline event, not `updatedAt`)
   → LIVE / REAP / CLEAR; `--reap` re-verifies each stale lock against live data before writing.
 - `maint-lock <run-id>` / `maint-release <run-id>` — per-machine maintenance lock
@@ -159,8 +178,9 @@ Dispatcher-side:
   into edges once. Labels are derived, prose is a mirror, edges are the truth.
 - `heal [<lane>] [<issue>]` — post-worker self-heal: did the worker clear its lock? Lane-only
   form auto-discovers the issue.
-- `git-maint` — fetch + prune, ff the integration branch, prune ancestry/squash-merged branches
-  (three-way safety check), read-only open-PR state.
+- `git-maint [--apply]` — fetch + prune always; with `--apply`, ff the integration branch and
+  prune ancestry/squash-merged branches (three-way safety check, never a branch checked out in a
+  worktree). The bare form is a dry run that prints `would …` lines.
 - `node-modules [--apply]` — keep the shared install honest after a dependency-changing merge.
   Drift probe: sha256 of the main checkout's `package-lock.json` against
   `node_modules/.sdlc-install-stamp`. Drift runs a plain `npm install` in the main checkout; never
@@ -169,8 +189,9 @@ Dispatcher-side:
   `node-modules: install FAILED (…)` line, never a failed cycle.
 - `worktree-sweep [--apply]` — remove clean issue-scoped worktrees whose branch is gone/merged
   or issue closed. Positive "landed" signals only, so a fresh unpushed branch is never swept; an
-  unreadable tree counts as dirty. The `pemr-wt-<issue#>` digit-only name pattern is the
-  destructive path's safety boundary. The `node_modules` junction is unlinked **before**
+  unreadable tree counts as dirty; a tree whose issue is open with `sdlc:wip`, or unreadable, is
+  left; a merged PR counts only at the branch's current tip. The exact `../pemr-wt/<N>` path
+  (digits only, no leading zero) is the destructive path's safety boundary. The `node_modules` junction is unlinked **before**
   `git worktree remove`. A tree whose only entries are 0-byte untracked strays counts as clean;
   any tracked change or untracked file with content stays dirty.
 - `conflict-scan [--apply]` — comment + bounce-to-build issues whose open PR conflicts with the
@@ -179,7 +200,14 @@ Dispatcher-side:
 - `sweep [--state <file>] [--ack]` — read-only merge-sweep work-list for intake step 0;
   `--ack` (run **after** processing) marks merges swept. A worker that dies in between re-lists
   the same closes next pass: at-least-once delivery paired with idempotent edits.
-- `digest [--state <file>]` — queue depths, parked/hold lists, arrivals-diff vs last cycle.
+- `digest [--state <file>]` — queue depths, parked/hold lists, issues awaiting approval,
+  arrivals-diff vs last cycle.
+- `garden --findings <file> [--apply]` — optional doc-drift generator; unused here
+  (`GARDEN_FINDINGS` unbound).
+
+Ship's terminal `emit` adds `sdlc:shipped` before it removes `stage:ship`, so a shipped issue
+awaiting its PR merge is not re-enrolled at intake. Remove that label by hand if the PR is closed
+unmerged.
 
 ## Lessons from production runs
 

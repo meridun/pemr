@@ -34,7 +34,8 @@ The framework is delivered in three layers of decreasing normativity. Every proj
    - **bindings** (`sdlc/bindings/<name>/BINDING.md`) — one per substrate, each filling the
      operation contract in [`sdlc/bindings/README.md`](../sdlc/bindings/README.md): `gh-issue`,
      `ado-feature`, `ado-pbi`; picked, not edited;
-   - **profile** (`sdlc/PROFILE.md`) — the fork's bindings and keys; the only file a fork writes.
+   - **profile** (`.sdlc/PROFILE.md` when it exists, otherwise `sdlc/PROFILE.md`) — the fork's
+     bindings and keys; the only file a fork writes.
    A fork with write access copies the tree (per [Development_SdlcAdoption.md](Development_SdlcAdoption.md)); a **read-only
    consumer transcribes**: an agent reads this repo, compares against the local implementation,
    and ports the contract language by hand into whatever the local harness accepts (Copilot agent
@@ -104,6 +105,8 @@ form — `claim`, `emit`, `dep-edge`, … — is the operation table in
 | claim lock + timestamp | `sdlc:wip` + claim comment | stage-Task claim line written by rev-CAS + transient `sdlc:wip` visibility tag |
 | park to human | `sdlc:needs-human` | `sdlc:needs-human` **on the Feature**, HUMAN ACTION REQUIRED discussion comment |
 | human keep-off | `sdlc:hold` | `sdlc:hold` |
+| shipped, awaiting merge | `sdlc:shipped` label, added by ship's terminal emit; never enrolled | n/a — explicit tail (`shipping` / `complete` stages) |
+| author trust | `authorAssociation` OWNER / MEMBER / COLLABORATOR, else the human-set `sdlc:vouched` label | not yet declared by the binding |
 | evidence record | issue **body sections** for durable artifacts (`## Requirements` / `## Acceptance criteria` / `## Design` / `## Implementation plan`, one owner per section) + comments for protocol traffic | split by level: Feature comments (team-facing traffic), PBI description (tech spec/plan), stage Tasks (agent working memory) |
 | hierarchy & ordering | n/a (flat issues) | ADO Parent link (membership), predecessor/successor links (provider→consumer order) |
 | tag mutation safety | `gh` label ops | **all tag ops via `sdlc.ps1`** — raw ADO CLI replaces rather than appends |
@@ -217,7 +220,8 @@ files clean) rather than "lint clean" — declare which in the profile so the ga
 
 ## The conformance profile
 
-Each fork keeps one file — `sdlc/PROFILE.md`, filled from the shipped template
+Each fork keeps one file — `.sdlc/PROFILE.md` at the repository root, or `sdlc/PROFILE.md` when
+there is no `.sdlc/PROFILE.md`, filled from the shipped template
 ([`sdlc/PROFILE.md`](../sdlc/PROFILE.md)) — stating its bindings. It is **externalized
 configuration**, not documentation: every `<KEY>` a core prompt names resolves at runtime to a row
 of the profile's § Keys, and `BINDING` names which `bindings/<name>/BINDING.md` resolves the
@@ -234,7 +238,8 @@ Spec version: <framework tag>
 | PROJECT · REPO_PATH · WORKER_AGENT · DEFAULT_BRANCH · PROD_BRANCH · WORKTREE_ROOT | … |
 | BUILD_CMD · TEST_CMD · FULL_SUITE_CMD · LINT_CMD · SMOKE_CMD | … |
 | LANG_CONVENTIONS · INVARIANTS · DECISION_RECORD · DOCS_SINKS | … |
-| optional: DESIGN_ARTIFACTS · KNOWN_ENV_LIMITS · DEP_AUDIT_CMD · MIGRATIONS_DIR (+ down/up/dump) · DOCS_ROOT · DOC_DOMAINS · TOKEN_TOOL | unbound = the lane step is skipped |
+| optional: DESIGN_ARTIFACTS · KNOWN_ENV_LIMITS · LINT_RATCHET_CMD · DEP_AUDIT_CMD · MIGRATIONS_DIR (+ down/up/dump) · DOCS_ROOT · DOC_DOMAINS · SDLC_DOCS · DOCS_SKILL · LESSONS_DIR · TOKEN_TOOL · VERIFY_STANCE · AUDIT_STANCE · TELEMETRY_ENV · GARDEN_FINDINGS | unbound = the lane step is skipped |
+| optional caps: PASS_TOKEN_CAP · PASS_DURATION_CAP_MIN · CYCLE_TOKEN_CAP | unbound = no cap |
 ## Variation points
 - Spine: intake → design → queued → build → verify → audit → ready → shipping → complete
   (or the collapsed tail)
@@ -249,8 +254,8 @@ Spec version: <framework tag>
 
 Worked examples: [Development_SdlcProfileExample.md](Development_SdlcProfileExample.md) (the minimal
 single-repo GitHub case with the reference CLI);
-[Development_SdlcProfileExample_AdoFeature.md](https://github.com/meridun/model-repo/blob/21c127c/docs/Development_SdlcProfileExample_AdoFeature.md) (multi-repo
-Azure DevOps Features, model-repo only); [Development_SdlcProfileExample_AdoPbi.md](https://github.com/meridun/model-repo/blob/21c127c/docs/Development_SdlcProfileExample_AdoPbi.md)
+[Development_SdlcProfileExample_AdoFeature.md](https://github.com/meridun/model-repo/blob/ff7200f/docs/Development_SdlcProfileExample_AdoFeature.md) (multi-repo
+Azure DevOps Features, model-repo only); [Development_SdlcProfileExample_AdoPbi.md](https://github.com/meridun/model-repo/blob/ff7200f/docs/Development_SdlcProfileExample_AdoPbi.md)
 (single-repo Azure DevOps PBIs, model-repo only).
 
 The "known deviations" line is load-bearing: fork-per-project means divergence is legitimate, but
