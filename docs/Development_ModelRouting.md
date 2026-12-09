@@ -4,7 +4,10 @@ Project-level adaptation of the orchestration pattern from
 [Nanako0129/pilotfish](https://github.com/Nanako0129/pilotfish) (MIT), restructured so the
 configuration is **repo-committed and shared** rather than per-machine global.
 
-> **Upstream pin:** blended from pilotfish **v1.1.2**. To re-sync with upstream, diff its
+> **Upstream pin:** blended from pilotfish **v1.7.1** (selectively: the calibrated `verifier`,
+> the no-detach long-work rule, per-delegation effort, the dispatch brake, and the parallel
+> mechanics; not the `plan-verifier` / `security-reviewer` roles, the Plan/approval lifecycle, or
+> the `executor` move to sonnet). To re-sync with upstream, diff its
 > `templates/agents/` against `.github/agents/*.agent.md` and its
 > `templates/claude-md.orchestration.md` against the `## Orchestration` section of
 > `.github/copilot-instructions.md`, then bump this pin. The frontier model
@@ -28,8 +31,13 @@ everywhere.
 | `Explore` | haiku | low | Overrides Claude Code's built-in Explore (which otherwise inherits the expensive main-session model) |
 | `mech-executor` | sonnet | low | Fully-specified mechanical work: pattern refactors, convention tests, docs, bulk edits |
 | `executor` | opus | medium | Implementation needing judgment: features, bug fixes, design-sensitive refactors |
-| `verifier` | opus | medium | Fresh-context adversarial verification; CONFIRMED/REFUTED, never fixes |
-| `security-executor` | opus | high | Anything security-sensitive — kept off the frontier tier, whose safety classifiers can refuse benign defensive-security work |
+| `verifier` | opus | medium | Fresh-context adversarial verification; CONFIRMED/REFUTED/INCONCLUSIVE with P0–P4 findings (only P0–P2 refute), never fixes |
+| `security-executor` | opus | high | Anything security-sensitive — a dedicated high-effort role, kept off the frontier tier, whose additional safety measures refuse benign defensive-security work more often (this tier runs classifiers too, so refusals remain possible) |
+
+The frontmatter `effort` is a **default**: the policy tells the orchestrator to pass the Agent
+tool's `effort` on each named-role delegation, sized to the task (needs Claude Code 2.1.292 or
+newer; older clients ignore it and use the default). The orchestrator never passes `model` for a
+named role — that would override the role's routing.
 
 Bindings are **aliases** (`haiku`/`sonnet`/`opus`), never pinned IDs, and live in exactly one
 frontmatter line per agent file — the policy text never names a model, so tier deprecations and
@@ -58,7 +66,8 @@ Two different delegation regimes, deliberately kept separate:
   worker that yields mid-task strands its issue under `sdlc:wip`. There, role names mean "apply
   this stance inline", and cost-tiering happens one level up: the **dispatcher** sets each lane
   worker's `model` (see `sdlc/dispatch.md`). The verify and audit lanes inline the
-  `verifier` / `security-executor` stances respectively.
+  `verifier` / `security-executor` stances respectively, bound as `VERIFY_STANCE` /
+  `AUDIT_STANCE` in this repo's profile (`.sdlc/PROFILE.md`).
 
 **Dispatcher sizing:** keep the dispatcher itself sonnet-class even though its steps are mostly
 CLI-scripted (`sdlc lock/gate/lanes/git-maint/digest`) — a dispatch failure is systemic (it

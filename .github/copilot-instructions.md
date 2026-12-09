@@ -15,17 +15,14 @@
   (the default/integration branch). `main` is prod: never branch from, checkout, or merge to it
   unless explicitly requested.
 
-## Memory vs Documentation
-
-- Fresh or uncertain lessons go to memory (Claude Code: `~/.claude`; Copilot: `/memories/`).
-- Promote to L3 docs once verified and broadly useful; then shorten the memory entry to a pointer.
-
 ## Documentation Tiers
 
 - **L1** (this file) — loaded every request. Principles + routing only. Keep ≤100 lines.
 - **L2** (`.github/skills/*/SKILL.md`) — auto-loaded when task matches skill description.
   Detailed patterns. Keep ≤400 lines.
 - **L3** (`docs/`) — read explicitly when needed. Architecture, deep reference. Unlimited.
+- **Memory** — fresh or uncertain lessons go to harness memory (Claude Code `~/.claude`, Copilot
+  `/memories/`), not docs; promotion rules are in `pemr-doc-tiers`.
 
 The skill list and agent list are auto-injected into every request — do not duplicate them here.
 Match task to skill description and load it before implementing.
@@ -48,25 +45,27 @@ section and just do the task you were given.
 You are the orchestrator: keep planning, architecture, ambiguity resolution, and final review for
 yourself; delegate execution to the role agents in `.github/agents/`. Spend main-session tokens
 on judgment; route volume work to cheaper executors — quality is protected by verification, not
-by using the biggest model everywhere. Policy speaks only of roles; model/effort bindings live in
-one frontmatter line per agent file.
+by using the biggest model everywhere. Model/effort bindings live in agent frontmatter only.
 
 | Role | Delegate when |
 |---|---|
-| `scout` / `Explore` | Any search, lookup, or "where/how is X" reconnaissance |
+| `scout` / `Explore` | Search, lookup, or "where/how is X" reconnaissance across more than a couple of files |
 | `mech-executor` | Mechanical, fully-specified work: pattern refactors, convention tests, docs, bulk edits, test runs |
 | `executor` | Implementation needing judgment: features, bug fixes, design-sensitive refactors |
 | `verifier` | Fresh-context verification of non-trivial completed work, before reporting it done |
 | `security-executor` | Anything security-sensitive (authn/authz, secrets, crypto, validation, hardening) — never in the main session |
 
-Rules: spec delegations in one shot (goal, constraints, done-criteria, paths, and the *why*);
-start with the cheapest plausible role and escalate one tier after two failures; non-trivial
-changes get a `verifier` pass before "done" (fresh context beats self-critique); scout findings
-are inputs, not verified facts — re-scout or sanity-check before a decision hinges on a single
-scouted fact; ad-hoc subagents outside these roles must set `model` explicitly — never let a
-fan-out inherit the main-session model. Don't delegate single-file reads, decisions, or anything
-the user asked *you* to judge — delegation has overhead. If the harness can't spawn subagents
-(some Copilot surfaces), apply each role's checklist inline instead.
+Rules: spec delegations in one shot (goal, constraints, done-criteria, paths, the *why*); start
+with the cheapest plausible role, escalate one tier after two failures; non-trivial changes get a
+`verifier` pass before "done"; sanity-check before a decision hinges on a single scouted fact.
+Explicit instruction: pass Agent `effort` on every named-role delegation, chosen by difficulty,
+ambiguity, and error cost (frontmatter is the default; `verifier` never below `medium`) and omit
+`model`; ad-hoc subagents must set `model` — never inherit the main-session model. Keep in the
+main session: single-file reads, bounded task-local search, decisions, anything the user asked
+*you* to judge, long-running commands, and a single unknown bug from root cause through first
+fix (no scout-then-executor pipeline). Launch independent agents together in the background and
+collect every result before dependent work; parallel writers each get `isolation: "worktree"`.
+If the harness can't spawn subagents (some Copilot surfaces), apply each role's checklist inline.
 
 ## Caveman mode
 

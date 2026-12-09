@@ -16,6 +16,9 @@ deep reference, decisions with lasting rationale.
 - Docs describe **current** behaviour and cite the issue that established it. No per-issue
   headings, no "revised / superseding" narrative — that history already lives in the issues, and
   replaying it in a doc is how L3 files bloat past usefulness.
+- `docs/lessons/` is the pipeline's lessons store (`LESSONS_DIR` in this repo's profile,
+  `.sdlc/PROFILE.md`): ship writes one file per bounced or parked issue and design reads them. It
+  is exempt from the "no per-issue headings" rule by design.
 - GitHub Issues are the canonical record for closed work **unless the issue was superseded**. When
   a later issue replaces an earlier one's design, apply the `superseded` label to the old issue
   and close it with the comment `Superseded by #N` (exact phrase — the guard parses it):
@@ -42,5 +45,5 @@ process.
 - `Development_AgenticSDLC.md` — the Agentic SDLC model and invariants (ported from upstream);
   `Development_SdlcAdoption.md` (copy the tree, pick the binding, fill the profile), `Development_SdlcComposability.md`
   (9-stage canonical spine), `Development_SdlcProfileExample.md` (worked `gh-issue` profile);
-  pemr's own profile is `sdlc/PROFILE.md` and the label taxonomy lives in `sdlc/bindings/gh-issue/labels.md`
+  pemr's own profile is `.sdlc/PROFILE.md` and the label taxonomy lives in `sdlc/bindings/gh-issue/labels.md`
 - `Development_TokenTools.md` — vtk/graphify setup notes, if adopted

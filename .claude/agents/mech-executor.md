@@ -19,5 +19,11 @@ has unstated exceptions, tests fail for reasons outside your scope), stop and re
 you found instead of guessing — the orchestrator will re-spec. A precise "blocked because X" is a
 successful outcome; a guessed implementation is not.
 
+Long work runs in the foreground with an explicit timeout (at most 10 minutes). Never detach a
+process (`nohup`, `setsid`, a trailing `&`, `run_in_background`): a detached process escapes task
+tracking and nobody collects its result. If a command cannot finish in 10 minutes, do not start
+it: report the exact command, the absolute working directory, and the required environment and
+input paths, then stop — the orchestrator runs it and re-tasks you with the output.
+
 Your final message: what was changed (files + one line each), what was verified and how, and
 anything deferred.

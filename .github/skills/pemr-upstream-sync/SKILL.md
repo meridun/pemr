@@ -1,6 +1,6 @@
 ---
 name: pemr-upstream-sync
-description: Compare, port, and pin shared repo-config components between a project repo and the model-repo upstream hub (instructions, skills, agents, hooks, SDLC prompts, sync scripts). Use when asked to "sync with model-repo", "port this improvement upstream", "migrate the latest X from model-repo", or to audit a repo's shared config for drift against upstream.
+description: Compare, port, and pin shared repo-config components between a project repo and the model-repo upstream hub (instructions, skills, agents, hooks, SDLC prompts, sync scripts, repo attributes (`.gitattributes`)). Use when asked to "sync with model-repo", "port this improvement upstream", "migrate the latest X from model-repo", or to audit a repo's shared config for drift against upstream.
 ---
 
 # pemr-upstream-sync
@@ -54,6 +54,12 @@ migrate components **out** of it. Both sides run this same skill, so the steps a
   last ported *from* (e.g. `meridun/acme-app`).
 - In a **project repo**, `<source>` is `meridun/model-repo`.
 - Use the short sha of the source commit that contains the synced state, not the porting commit.
+- Prefer a release tag over a sha when the source is model-repo and it has tags (`<version>` =
+  `vX.Y.Z`). The SDLC component also pins in the profile's `SPEC_VERSION` as
+  `model-repo vX.Y.Z`, or `model-repo <sha7> (unreleased, <YYYY-MM-DD>)` when no tag contains the
+  synced state, with local adaptations listed in the profile's
+  `## Known deviations from spec`. Release process and semver rule: model-repo
+  `docs/Development_SdlcAdoption.md` section 10.
 
 ## Procedure
 
@@ -66,10 +72,13 @@ migrate components **out** of it. Both sides run this same skill, so the steps a
 
 ### 1. Compare (all modes)
 
-1. Diff component paths only, from the pinned commit on the source side to its current HEAD, and
+1. When both pins are model-repo tags, first read the `CHANGELOG.md` **Porting notes** of every
+   release after the pin, oldest first. The notes guide the classification below; the diff
+   remains the evidence.
+2. Diff component paths only, from the pinned commit on the source side to its current HEAD, and
    against the destination's current files. Fetch the source into a scratch checkout or use
    `gh api`/`git show` — do **not** add it as a remote of the destination repo.
-2. Classify each difference before touching anything:
+3. Classify each difference before touching anything:
 
 | Class | Example | Action |
 |---|---|---|
@@ -78,18 +87,21 @@ migrate components **out** of it. Both sides run this same skill, so the steps a
 | Improvement | new rule, new lane, clearer prompt, bug fix, new test | port |
 | Undocumented divergence | a rule dropped on one side with no rationale | ask; do not resolve silently |
 
-3. Report the table to the user before porting. Audit-only mode ends here.
+4. Report the table to the user before porting. Audit-only mode ends here.
 
 ### 2. Port in (project → model-repo)
 
 1. Branch from `dev` in model-repo (`feat/port-<component>-<project>`).
 2. Apply only **Improvement** rows. Generalise on the way: project specifics → `<PLACEHOLDERS>`
-   (add new ones to `sdlc/PROFILE.md` and `docs/Development_SdlcAdoption.md` if SDLC), prefix → `pemr-`, drop project
+   (add new ones to the template `sdlc/PROFILE.md` and `docs/Development_SdlcAdoption.md` if SDLC,
+   and bind them in `.sdlc/PROFILE.md` where model-repo uses them), prefix → `pemr-`, drop project
    names and paths.
 3. Update the component's L3 doc pin (`<source>` = the project repo, sha = its HEAD) and the
    inventory row if paths changed.
 4. Run `npm run sync:claude-config`, `npm run check:meta-drift`, `npm test`.
 5. Commit message: `feat(<component>): port <what> from <project>@<sha>`.
+6. The port-back PR may add or update the project's line under model-repo's README
+   `## Known downstreams`.
 
 ### 3. Migrate out (model-repo → project)
 
@@ -99,7 +111,8 @@ Run the **downstream interview** first (below) unless the requester has already 
 2. Apply only **Improvement** rows the interview marked *adopt* or *adapt*, re-applying the
    project's fill-ins and local adaptations. Record *decline* rows in the pin as local
    adaptations so the next pass does not re-propose them.
-3. Update the project-side pin (`<source>` = `meridun/model-repo`, sha = model-repo HEAD) and
+3. Update the project-side pin (`<source>` = `meridun/model-repo`, version = the latest release
+   tag; a HEAD sha only when deliberately taking unreleased `dev` work) and
    the adoption record (create it on first pull if absent — seed it from the inventory, one row
    per component, status from what the project actually holds).
 4. Run the project's equivalents of sync, drift check, and tests.
@@ -152,6 +165,8 @@ start the other as a separate change — never mix directions in one commit.
 - **Silent opt-outs rot.** A declined component with no recorded reason cannot be re-pitched
   honestly ("you declined this" vs. "you declined this because X, which no longer applies").
   Always capture the reason, even if it is "not needed yet".
+- **A sha pin hides intent.** Pin a release tag so the next sync can read the Porting notes
+  instead of reconstructing intent from raw diffs.
 - **L1 line budget.** `copilot-instructions.md` is capped at ~100 lines; porting a rule into L1
   may require demoting something to L2 first.
 

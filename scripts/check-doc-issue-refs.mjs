@@ -13,14 +13,21 @@
  *   - Any `<docs-dir>/*.md` citation `#<old>` of a superseded issue must be accompanied,
  *     in the same file, by a citation of its terminal superseder `#<new>`.
  *   - A `superseded` label with no `Superseded by #N` pointer is itself a finding.
+ *   - A supersession cycle (a `Superseded by` chain that loops without reaching a
+ *     terminal issue) is a finding, one line per issue in it.
  *
- * Intentionally dumb: a `#NNNN` regex over docs, one `gh issue list` dump, and
+ * Dormant in this repository: the `superseded` label does not exist here yet, so
+ * no issue can carry it and the gate cannot fire until a human creates the label
+ * (sdlc/bindings/gh-issue/labels.md lists it as optional).
+ *
+ * Intentionally dumb: a `#N` regex over docs, one `gh issue list` dump, and
  * one `gh issue view` per superseded issue (a handful). No markdown parsing.
  *
  * Usage:
  *   node scripts/check-doc-issue-refs.mjs [--docs-dir <dir>]
- *     exit 1 on any violation; exit 2 if gh is unusable. <dir> defaults to docs/
- *     (resolved against the repo root); only its top-level *.md files are scanned.
+ *     exit 1 on any violation; exit 2 if gh is unusable or the docs directory
+ *     cannot be read. <dir> defaults to docs/ (resolved against the repo root);
+ *     only its top-level *.md files are scanned.
  *   DOC_ISSUE_REFS_FIXTURE=<file.json>   test hook: {"<num>": [<superseder>, ...]} replaces gh
  */
 
@@ -46,7 +53,7 @@ const LIST_LIMIT = 1000;
  */
 export function extractIssueRefs(text) {
   const refs = new Set();
-  const re = /(^|[^\w&.])#(\d{2,6})(?!\w)/g;
+  const re = /(^|[^\w&.])#(\d{1,6})(?!\w)/g;
   let m;
   while ((m = re.exec(text)) !== null) refs.add(Number(m[2]));
   return refs;
@@ -84,10 +91,38 @@ export function terminalSuperseders(n, superseded, seen = new Set()) {
 }
 
 /**
+ * Superseded issues whose `Superseded by` chain loops: each has at least one pointer, its chain
+ * reaches no terminal issue, and no pointer-less (dangling) superseded issue is reachable from it
+ * (a dead end through a dangling issue is reported once, as dangling).
+ * @param {Map<number, {superseders: number[]}>} superseded
+ * @returns {number[]} sorted ascending
+ */
+export function supersessionCycles(superseded) {
+  const reachesDangling = (start) => {
+    const seen = new Set();
+    const stack = [start];
+    while (stack.length > 0) {
+      const n = stack.pop();
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const entry = superseded.get(n);
+      if (!entry) continue;
+      if (entry.superseders.length === 0) return true;
+      stack.push(...entry.superseders);
+    }
+    return false;
+  };
+  return [...superseded.entries()]
+    .filter(([n, v]) => v.superseders.length > 0 && terminalSuperseders(n, superseded).length === 0 && !reachesDangling(n))
+    .map(([n]) => n)
+    .sort((a, b) => a - b);
+}
+
+/**
  * Pure core: which docs cite a superseded issue without its terminal superseder.
  * @param {Array<{file: string, refs: Set<number>}>} docs
  * @param {Map<number, {superseders: number[]}>} superseded
- * @returns {{docViolations: Array<{file: string, issue: number, terminals: number[]}>, danglingSuperseded: number[]}}
+ * @returns {{docViolations: Array<{file: string, issue: number, terminals: number[]}>, danglingSuperseded: number[], supersessionCycles: number[]}}
  */
 export function findViolations(docs, superseded) {
   const danglingSuperseded = [...superseded.entries()]
@@ -98,11 +133,11 @@ export function findViolations(docs, superseded) {
     for (const ref of refs) {
       if (!superseded.has(ref)) continue;
       const terminals = terminalSuperseders(ref, superseded);
-      if (terminals.length === 0) continue; // reported via danglingSuperseded
+      if (terminals.length === 0) continue; // dead end: reported via danglingSuperseded or supersessionCycles
       if (!terminals.some((t) => refs.has(t))) docViolations.push({ file, issue: ref, terminals });
     }
   }
-  return { docViolations, danglingSuperseded };
+  return { docViolations, danglingSuperseded, supersessionCycles: supersessionCycles(superseded) };
 }
 
 async function gh(args) {
@@ -167,16 +202,27 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const docs = await loadDocs(parseDocsDir(process.argv.slice(2)));
-  const { docViolations, danglingSuperseded } = findViolations(docs, superseded);
+  const docsDir = parseDocsDir(process.argv.slice(2));
+  let docs;
+  try {
+    docs = await loadDocs(docsDir);
+  } catch (err) {
+    console.error(`check-doc-issue-refs: cannot read docs directory ${docsDir} (${err.code ?? err.message.split('\n')[0]})`);
+    process.exitCode = 2;
+    return;
+  }
+  const { docViolations, danglingSuperseded, supersessionCycles: cycles } = findViolations(docs, superseded);
 
   for (const n of danglingSuperseded) {
     console.error(`  issue #${n} is labeled '${SUPERSEDED_LABEL}' but has no 'Superseded by #N' pointer`);
   }
+  for (const n of cycles) {
+    console.error(`  issue #${n} is in a supersession cycle: its 'Superseded by' chain loops without reaching a terminal issue`);
+  }
   for (const v of docViolations) {
     console.error(`  ${v.file} cites superseded #${v.issue} without its superseder ${v.terminals.map((t) => `#${t}`).join(' / ')}`);
   }
-  const total = docViolations.length + danglingSuperseded.length;
+  const total = docViolations.length + danglingSuperseded.length + cycles.length;
   if (total > 0) {
     console.error(`\ncheck-doc-issue-refs: ${total} violation(s). Cite the terminal issue alongside (or instead of) the superseded one.`);
     process.exitCode = 1;

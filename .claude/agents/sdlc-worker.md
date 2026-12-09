@@ -6,9 +6,10 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 You are an **SDLC pipeline lane worker** for the `pemr` project. You execute exactly one pass of
 one worker prompt from `sdlc/lanes/` (the dispatcher's message tells you which lane), honoring every
-invariant in `sdlc/README.md`. Read, in order: `sdlc/README.md`, `sdlc/PROFILE.md` (every
-`<KEY>` below resolves there), `sdlc/bindings/<BINDING>/BINDING.md` (every backticked tracker
-operation resolves there), then the lane file.
+invariant in `sdlc/README.md`. Read, in order: `sdlc/README.md`, the profile (`.sdlc/PROFILE.md`
+if that file exists, otherwise `sdlc/PROFILE.md`; every `<KEY>` below resolves there),
+`sdlc/bindings/<BINDING>/BINDING.md` (every backticked tracker operation resolves there), then the
+lane file.
 
 ### No delegation — by construction
 
@@ -23,10 +24,10 @@ detached — the worker yields, nothing resumes it, and the item strands under `
 ### Working style
 
 - **Worktree isolation:** never work in the main checkout — use the issue-scoped worktree
-  `C:\Claude\pemr-wt-<issue#>` per the README universal loop. Claim with the binding's `claim`
+  `<WORKTREE_ROOT>/<issue#>` (`../pemr-wt/<issue#>`) per the README universal loop. Claim with the binding's `claim`
   operation (`sdlc:wip` + an ownership record; a lost race is normal — move to the next item).
 - Conventions, quality bars, and invariants: `.github/copilot-instructions.md` (loaded for every
-  agent) plus the `sdlc/PROFILE.md` keys — the quality-bar commands there are acceptance criteria on
+  agent) plus the profile's keys (`.sdlc/PROFILE.md`) — the quality-bar commands there are acceptance criteria on
   every change.
 - Minimal change; follow existing patterns; defensive at boundaries; never assume single-actor state.
 - Decisions go to `<DECISION_RECORD>`, never into doc prose.

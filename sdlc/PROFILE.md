@@ -1,14 +1,19 @@
-# SDLC profile: pemr
+# SDLC profile: <PROJECT>
 
-**The one file adoption fills.** Every `<KEY>` a prompt in this tree names resolves to a row
-below. The core (`README.md`, `lanes/`, `dispatch.md`) and the `gh-issue` binding are upstream
-verbatim and are never edited here; every project-specific decision is a row in this file or a
-declared deviation at the bottom.
+**Which file is the profile:** `.sdlc/PROFILE.md` at the repository root when that file exists,
+otherwise this file (`sdlc/PROFILE.md`). In a repository that has `.sdlc/PROFILE.md`, this file is
+only the blank template — read the keys from `.sdlc/PROFILE.md`.
 
-> **Upstream pin:** `meridun/model-repo` **21c127c** (2026-10-10). To
-> re-sync, diff model-repo's `sdlc/`, `test/sdlc.test.mjs`, `.github/agents/sdlc-worker.agent.md`
-> against ours, then bump this pin and the one in `docs/Development_AgenticSDLC.md`. Local
-> adaptations to preserve: listed under **Known deviations from spec** below.
+**The one file adoption fills** — fill it in place, or keep the copied `sdlc/` tree verbatim and
+put the filled copy at `.sdlc/PROFILE.md` (recommended when you sync the tree from upstream). Every
+`<KEY>` a prompt in this tree names resolves to a row of § Keys of the resolved profile; the
+binding chosen here says how every abstract operation is performed; the variation points and
+deviations make drift audits against `<SDLC_DOCS>/Development_SdlcComposability.md` mechanical.
+Worked examples: `<SDLC_DOCS>/Development_SdlcProfileExample.md`.
+
+Spec version: `<SPEC_VERSION>` — resolves to the `SPEC_VERSION` row below, which is the one value
+to fill. You may instead write the same pin here (as the worked examples do); when the two differ,
+the row wins.
 
 ## Keys
 
@@ -16,69 +21,74 @@ Required:
 
 | Key | Value | Meaning |
 |---|---|---|
-| `BINDING` | `gh-issue` | `bindings/gh-issue/BINDING.md` |
-| `SDLC_CLI` | `node sdlc/bindings/gh-issue/sdlc.mjs` (`npm run sdlc <cmd>`) | the deterministic core (`sdlc …` in any prompt means this) |
-| `SPEC_VERSION` | `21c127c` | model-repo sha this profile tracks (model-repo is the canonical spec; agentic-sdlc `34b769e` retired) |
-| `PROJECT` | pemr | |
-| `REPO_PATH` | `C:\Claude\pemr` | |
-| `WORKER_AGENT` | `sdlc-worker` | `.github/agents/sdlc-worker.agent.md` (no Agent tool); dispatcher sets `model` explicitly |
-| `DEFAULT_BRANCH` | `dev` | integration branch — PRs target it, branches cut from it |
-| `PROD_BRANCH` | `main` | prod — off-limits to all workers |
-| `WORKTREE_ROOT` | `C:\Claude` | worktrees are `C:\Claude\pemr-wt-<issue#>` (sibling of the checkout, not nested) |
-| `BUILD_CMD` | n/a | interpreted Python; `pip install -e .` is the only setup |
-| `TEST_CMD` | `pytest <targeted paths>` | |
-| `FULL_SUITE_CMD` | `pytest` | full suite over `tests/` |
-| `LINT_CMD` | **unbound** | no lint/type gate declared; declare before enabling the scheduled dispatcher |
-| `SMOKE_CMD` | **unbound** | declare before enabling the scheduled dispatcher (`pemr verify` on a scratch DB is the candidate) |
-| `LANG_CONVENTIONS` | follow existing patterns; `.github/copilot-instructions.md` | |
-| `INVARIANTS` | `docs/Architecture.md`; **public repo — no real identities** (`AGENTS.md` §"Privacy posture", `npm run check:pii`) | acceptance criteria on every change |
-| `DECISION_RECORD` | in-issue `decision:` one-liner comment | |
-| `DOCS_SINKS` | `docs/` (L3), `.github/skills/` (L2), `.github/copilot-instructions.md` (L1) | |
+| `BINDING` | | which `bindings/<name>/BINDING.md` is bound (`gh-issue`, `ado-feature` and `ado-pbi` ship with the tree) |
+| `SDLC_CLI` | | the binding's deterministic core invocation, or `none` (`sdlc …` in any prompt means this). Pin it to the main checkout so a worker inside an issue worktree never runs its branch's unmerged copy of the CLI. Bind a literal path or a derivation rule (e.g. `node <REPO_PATH>/sdlc/bindings/gh-issue/sdlc.mjs` with `REPO_PATH` derived); the derivation is recommended, so no tracked file holds a machine-specific path |
+| `SPEC_VERSION` | | the upstream framework pin this profile tracks: `model-repo vX.Y.Z` for a tagged release, or `model-repo <sha7> (unreleased, <YYYY-MM-DD>)` for unreleased `dev` (see `<SDLC_DOCS>/Development_SdlcAdoption.md` §10) |
+| `PROJECT` | | project name (every worker's opening line) |
+| `REPO_PATH` | | local working directory the scheduled agent runs in (the main checkout). Bind a literal path or a derivation rule (e.g. "the first entry of `git worktree list`"); the derivation is recommended, so no tracked file holds a machine-specific path. The dispatcher resolves a derived value once and inlines the literal path in each worker prompt |
+| `WORKER_AGENT` | | the isolated worker agent's `subagent_type` name — the agent definition the adoption guide describes; rename it project-scoped (e.g. `acme-sdlc-worker`) on adoption |
+| `DEFAULT_BRANCH` | | integration branch — PRs target it, branches cut from it |
+| `PROD_BRANCH` | | release branch — **off-limits** to all workers |
+| `WORKTREE_ROOT` | | where issue-scoped worktrees live: issue N's worktree is `<WORKTREE_ROOT>/<N>` (e.g. `../acme-wt`). With `gh-issue` it must equal `../<repo>-wt`, `<repo>` being the main checkout's directory name: `sdlc.mjs` derives the root that way and takes no override |
+| `BUILD_CMD` | | build/compile/launch the software for a real run |
+| `TEST_CMD` | | targeted test run (build stage) |
+| `FULL_SUITE_CMD` | | full test suite (verify stage) |
+| `LINT_CMD` | | lint/format/type gate; on a repo with a lint backlog bind the ratchet (`<LINT_RATCHET_CMD>`) |
+| `SMOKE_CMD` | | repeatable real-run / e2e / smoke spec (verify stage) |
+| `LANG_CONVENTIONS` | | the lint/format/test bar in one line |
+| `INVARIANTS` | | project rules that are ACs on **every** change — list them; the key that most repays effort |
+| `DECISION_RECORD` | | where decisions are logged (a doc section, a registry file) |
+| `DOCS_SINKS` | | documentation targets ship fans out to |
 
-Optional — an unbound key means the lane step it gates is **skipped, not improvised**:
+Optional — an unbound key means the lane step it gates is **skipped, not improvised** (for the
+three cap keys, that cap is not applied; `dispatch.md` per-lane step 5 holds what each does):
 
 | Key | Value | Meaning |
 |---|---|---|
-| `DESIGN_ARTIFACTS` | unbound | spec track only; UX track off until UI-facing work appears (engine is CLI/SQLite) |
-| `KNOWN_ENV_LIMITS` | Windows 11 / PowerShell host; no display server assumptions beyond CLI | |
-| `DEP_AUDIT_CMD` | **unbound** | `pip-audit` is not installed; bind it once it is |
-| `MIGRATIONS_DIR` | `migrations/` | numbered forward-only `.sql` files, tracked in `schema_migrations` |
-| `MIGRATE_UP_CMD` | `pemr migrate` against a scratch DB (`--db <tmp>`) | forward only |
-| `MIGRATE_DOWN_CMD` | unbound | migrations are forward-only by design; the roll-back check is skipped |
-| `SCHEMA_DUMP` | unbound | no committed schema dump |
-| `DOCS_ROOT` | `docs/` | |
-| `DOC_DOMAINS` | `Architecture`, `Development` | |
-| `TOKEN_TOOL` | `vtk`, transparent-wrapper mode | call `git`/`gh`/`npm` bare; see L1 `## Token wrappers` |
+| `DESIGN_ARTIFACTS` | | design UX track: the project's conventions for storyboards/mockups — what they are, where they live, how they're authored; unbound → spec track only |
+| `KNOWN_ENV_LIMITS` | | verify: a gate that can't run here, its accepted substitute, and the report wording |
+| `LINT_RATCHET_CMD` | | build, verify: the lint ratchet's invocation, read only where `LINT_CMD` is bound to the ratchet; leave unbound otherwise. Pass `--baseline` pointing at the instance layer (e.g. `--baseline .sdlc/lint-baseline.json`), so a re-sync of `sdlc/` cannot overwrite the baseline |
+| `DEP_AUDIT_CMD` | | dependency-vulnerability scanner (intake's per-pass sweep; audit's lockfile-diff check) |
+| `MIGRATIONS_DIR` | | schema-migrations directory (verify migration checks; audit diff-shape check) |
+| `MIGRATE_DOWN_CMD` / `MIGRATE_UP_CMD` | | with `MIGRATIONS_DIR`: roll the newest migration back / forward on a disposable DB |
+| `SCHEMA_DUMP` | | with `MIGRATIONS_DIR`: the committed schema dump the migration tool regenerates |
+| `DOCS_ROOT` | | docs-tiers skill: root of the L3 documentation tree |
+| `DOC_DOMAINS` | | docs-tiers skill: thematic domain prefixes |
+| `SDLC_DOCS` | | directory or URL prefix holding the framework's reference docs (`Development_Sdlc*.md`, `Development_AgenticSDLC.md`), joined as `<SDLC_DOCS>/<file>`. Bind without a trailing slash; the pointers add the `/`. A fork binds its local copy or upstream's URL. Unbound → the doc pointers in the core and bindings are skipped |
+| `DOCS_SKILL` | | name of the installed docs-tiers skill whose naming/sizing/placement rules ship applies inline in its docs fan-out (per that skill's `SKILL.md`). Unbound → that clause is skipped |
+| `LESSONS_DIR` | | the lessons store: one file per issue, `<LESSONS_DIR>/<issue#>.md`, with the fields **Issue, Paths, Failure class, Lesson** (full format in `lanes/ship.md`). Bind without a trailing slash; the pointers add the `/`. Ship writes an entry when the item bounced or parked on its way through; design reads the entries whose Paths overlap its touched paths. Unbound → both steps are skipped |
+| `PASS_TOKEN_CAP` | | dispatch: one worker pass's token ceiling, judged as it ends |
+| `PASS_DURATION_CAP_MIN` | | dispatch: minutes one worker pass may run before it is stopped |
+| `CYCLE_TOKEN_CAP` | | dispatch: token total after which a cycle spawns no worker |
+| `TOKEN_TOOL` | | shell-output compactor and its mode (explicit-prefix / transparent-wrapper — see the worker agent's definition file) |
+| `VERIFY_STANCE` | | verify: an extra review stance or checklist the lane applies **inline** — never spawned, never delegated. Unbound → that clause is skipped |
+| `AUDIT_STANCE` | | audit: an extra review stance or checklist the lane applies **inline**, adversarially — never spawned, never delegated. Unbound → that clause is skipped |
+| `TELEMETRY_ENV` | | dispatch: where the dispatcher's launch environment enables Claude Code telemetry, and the static resource tag it sets (variable list in `<SDLC_DOCS>/Development_SdlcAdoption.md`); never the secret itself. Unbound → no telemetry, and the digest says `telemetry: off`. Prompt, response and tool content stay redacted; never bind a content-logging variable |
+| `GARDEN_FINDINGS` | | dispatch Step 0c: path, relative to `<REPO_PATH>`, of a drift detector's findings file (a JSON array of `{"title", "body", "duplicate_of"?}`, the `discover` schema). Bound → the binding's `garden` op files each new finding as a `stage:intake` issue on `sdlc:hold`, at most the binding's cap open at once; a human removes the hold to release each one. Unbound → Step 0c is skipped and the digest says `garden: off`. A detector must never write a security-sensitive finding there |
 
-## Variation points (`docs/Development_SdlcComposability.md`)
+## Variation points (`<SDLC_DOCS>/Development_SdlcComposability.md`)
 
-- **Spine:** `intake → design → queued → build → verify → audit → ship`, collapsed tail (human
-  PR merge is the `ready` gate).
-- **VP1 tracker:** GitHub issues per the binding; labels created 2026-07-11. Blocking is native
-  issue dependencies (`sdlc deps`); the old pinned `sdlc:dispatch-lock` issue (#2) is retired.
-- **VP2 topology:** single repo.
-- **VP3 modules:** design UX track off; PSI lane off.
-- **VP4 dispatcher:** Claude Code scheduled task (the SDLC dispatch task for pemr) → `dispatch.md` (currently
-  **disabled**; re-enable after binding `LINT_CMD`/`SMOKE_CMD`). No dispatcher singleton:
-  concurrent runs deconflict via per-issue claims, the per-machine maintenance lock
-  (`.git/sdlc-maint.lock`), and idempotent GitHub writes. Workers spawn in the background with
-  concrete model tiers; keep Fable-class models off the audit lane. Focused dispatch:
-  `focus.md` on request (`sdlc cycle-prep --apply --issue <N>`). Shared dependency install: one
-  `node_modules` junctioned across worktrees, refreshed by Step 0a's `sdlc node-modules --apply`.
-- **VP5 quality bars:** the commands above; lint gate form is `clean` once bound (no ratchet —
-  see deviations).
-- **Deterministic core:** `SDLC_CLI` above owns every operation in the binding's table.
+State this project's answer to each; the Composability doc lists the options.
+
+- **Spine:** the stages run, and any collapsed tail.
+- **VP1 tracker:** the bound binding, and any label or field deviation from its `BINDING.md`.
+- **VP2 topology:** single repo or multi-repo, and how the repos relate.
+- **VP3 modules:** design UX track, PSI lane and lessons loop — each on or off.
+- **VP4 dispatcher:** trigger (scheduled, focused or attended runs), machine lock, worktree
+  location, lane tiers, shared dependency install, expected main-checkout state (any uncommitted
+  change the dispatcher must leave alone, so a digest reader does not take it for a fault).
+- **VP5 quality bars:** the commands above, and any `KNOWN_ENV_LIMITS` substitute.
+- **Deterministic core:** whether `<SDLC_CLI>` is bound, and which operations it owns.
 
 ## Known deviations from spec
 
-- **Priority tiers:** `priority:medium` is retired; **unlabeled is the default** and sorts between
-  `critical` and `future` (`PRIORITY_RANK` in `sdlc.mjs`). Why: two exceptional tiers are enough;
-  a default label is noise. `labels.md` still lists `priority:medium` — do not create it.
-- **Outbound PII guard:** `guardOutboundBody` in `sdlc.mjs` scans every `gh` comment/create/edit
-  body through `scripts/pii-scan.mjs`. Why: this repo is public (`AGENTS.md` §"Privacy posture").
-- **CLI invocation:** prompts say `sdlc …`; here that is `node sdlc/bindings/gh-issue/sdlc.mjs …`.
-- **`sdlc/tools/` lint ratchet not carried.** Why: ESLint-specific; pemr is Python with no lint
-  command bound. Revisit if a ruff-based equivalent is wanted.
-- `bindings/ado-feature` / `ado-pbi` not carried (no Azure DevOps).
-- `docs/Development_AgenticSDLC.md` is pemr's own operational doc (concurrency variant, CLI
-  cheat-sheet), not upstream's generic model doc — that content lives in `sdlc/README.md`.
+List each with why. Undeclared divergence is drift; declared divergence is legitimate. Write
+`None.` when there are none.
+
+Standard entry, gh-issue with adapted constants — keep this entry, else delete it:
+
+- **Adapted CLI constants.** The constants at the top of `sdlc/bindings/gh-issue/sdlc.mjs` this
+  project changed: `DEFAULT_BRANCH`, `PROD_BRANCH`, `worktreeRootFor`, and any other constant
+  adapted there (list each with its value). Why: the CLI reads no profile, so these are edited in
+  the copied tree. A re-sync of `sdlc/bindings/` reverts them: after every re-sync, re-apply them
+  and re-check them against this profile's `DEFAULT_BRANCH`, `PROD_BRANCH` and `WORKTREE_ROOT`.
